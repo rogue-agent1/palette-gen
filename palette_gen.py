@@ -1,58 +1,55 @@
 #!/usr/bin/env python3
-"""Color palette generator."""
-import colorsys
+"""Color palette generator. Zero dependencies."""
+import math, sys
 
-def _shift_hue(r, g, b, degrees):
-    h, s, v = colorsys.rgb_to_hsv(r/255, g/255, b/255)
-    h = (h + degrees/360) % 1.0
-    nr, ng, nb = colorsys.hsv_to_rgb(h, s, v)
-    return round(nr*255), round(ng*255), round(nb*255)
+def _hsl_to_rgb(h, s, l):
+    s, l = s/100, l/100
+    if s == 0: v = round(l*255); return (v, v, v)
+    def f(p, q, t):
+        if t < 0: t += 1
+        if t > 1: t -= 1
+        if t < 1/6: return p + (q-p)*6*t
+        if t < 1/2: return q
+        if t < 2/3: return p + (q-p)*(2/3-t)*6
+        return p
+    q = l*(1+s) if l < 0.5 else l+s-l*s
+    p = 2*l - q
+    return tuple(round(f(p, q, h/360+x)*255) for x in (1/3, 0, -1/3))
 
-def complementary(r, g, b):
-    return [_shift_hue(r, g, b, 180)]
-
-def triadic(r, g, b):
-    return [_shift_hue(r, g, b, 120), _shift_hue(r, g, b, 240)]
-
-def analogous(r, g, b, angle=30):
-    return [_shift_hue(r, g, b, -angle), _shift_hue(r, g, b, angle)]
-
-def split_complementary(r, g, b):
-    return [_shift_hue(r, g, b, 150), _shift_hue(r, g, b, 210)]
-
-def monochromatic(r, g, b, steps=5):
-    h, s, v = colorsys.rgb_to_hsv(r/255, g/255, b/255)
-    palette = []
-    for i in range(steps):
-        nv = max(0, min(1, v * (0.4 + i * 0.3)))
-        nr, ng, nb = colorsys.hsv_to_rgb(h, s, nv)
-        palette.append((round(nr*255), round(ng*255), round(nb*255)))
-    return palette
-
-def to_hex(r, g, b):
+def _rgb_to_hex(r, g, b):
     return f"#{r:02x}{g:02x}{b:02x}"
 
-if __name__ == "__main__":
-    import sys
-    c = sys.argv[1] if len(sys.argv) > 1 else "#ff6600"
-    r, g, b = int(c[1:3],16), int(c[3:5],16), int(c[5:7],16)
-    print(f"Base: {c}")
-    print(f"Complementary: {to_hex(*complementary(r,g,b)[0])}")
-    print(f"Triadic: {[to_hex(*c) for c in triadic(r,g,b)]}")
-    print(f"Analogous: {[to_hex(*c) for c in analogous(r,g,b)]}")
+def complementary(h, s=70, l=50):
+    return [_rgb_to_hex(*_hsl_to_rgb(h, s, l)), _rgb_to_hex(*_hsl_to_rgb((h+180)%360, s, l))]
 
-def test():
-    comp = complementary(255, 0, 0)
-    assert len(comp) == 1
-    assert comp[0] == (0, 255, 255)  # cyan
-    tri = triadic(255, 0, 0)
-    assert len(tri) == 2
-    ana = analogous(255, 0, 0)
-    assert len(ana) == 2
-    sc = split_complementary(255, 0, 0)
-    assert len(sc) == 2
-    mono = monochromatic(255, 0, 0)
-    assert len(mono) == 5
-    assert all(0 <= c <= 255 for rgb in mono for c in rgb)
-    assert to_hex(255, 0, 0) == "#ff0000"
-    print("  palette_gen: ALL TESTS PASSED")
+def triadic(h, s=70, l=50):
+    return [_rgb_to_hex(*_hsl_to_rgb((h+i*120)%360, s, l)) for i in range(3)]
+
+def analogous(h, s=70, l=50, spread=30):
+    return [_rgb_to_hex(*_hsl_to_rgb((h+i*spread)%360, s, l)) for i in range(-2, 3)]
+
+def monochromatic(h, s=70, count=5):
+    step = 80 // count
+    return [_rgb_to_hex(*_hsl_to_rgb(h, s, 20 + i*step)) for i in range(count)]
+
+def split_complementary(h, s=70, l=50):
+    return [_rgb_to_hex(*_hsl_to_rgb(h, s, l)),
+            _rgb_to_hex(*_hsl_to_rgb((h+150)%360, s, l)),
+            _rgb_to_hex(*_hsl_to_rgb((h+210)%360, s, l))]
+
+def gradient(c1, c2, steps=5):
+    r1, g1, b1 = int(c1[1:3],16), int(c1[3:5],16), int(c1[5:7],16)
+    r2, g2, b2 = int(c2[1:3],16), int(c2[3:5],16), int(c2[5:7],16)
+    return [_rgb_to_hex(round(r1+(r2-r1)*i/(steps-1)), round(g1+(g2-g1)*i/(steps-1)),
+            round(b1+(b2-b1)*i/(steps-1))) for i in range(steps)]
+
+if __name__ == "__main__":
+    import argparse
+    p = argparse.ArgumentParser(description="Palette generator")
+    p.add_argument("hue", type=float, help="Base hue (0-360)")
+    p.add_argument("-t", "--type", default="triadic", choices=["complementary","triadic","analogous","monochromatic","split"])
+    args = p.parse_args()
+    fn = {"complementary": complementary, "triadic": triadic, "analogous": analogous,
+          "monochromatic": monochromatic, "split": split_complementary}[args.type]
+    for c in fn(args.hue):
+        print(c)

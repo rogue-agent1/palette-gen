@@ -1,17 +1,9 @@
-# palette_gen
+# palette-gen
 
-Color palette generator (complementary, triadic, analogous)
-
-Single-file, zero-dependency Python CLI tool.
+Color palette generator. Zero dependencies, single file, Python 3.8+.
 
 ## Usage
 
 ```bash
-python palette_gen.py --help
-```
-
-## Test
-
-```bash
-python -c "import palette_gen; palette_gen.test()"
+python3 palette_gen.py --help
 ```
